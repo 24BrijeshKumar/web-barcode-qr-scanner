@@ -67,6 +67,12 @@ select {
   max-width: 100%;
 }
 
+/* Torch button: amber while the flashlight is on */
+#torch-btn.active {
+  background: #f59e0b;
+  border-color: #f59e0b;
+}
+
 /* Camera preview: keep it responsive and centered */
 #reader {
   width: 100%;

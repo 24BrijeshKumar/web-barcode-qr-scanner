@@ -29,7 +29,8 @@ A simple web-based scanner that reads QR codes and common barcodes using your de
 3. When a code is detected, you will hear a beep, and the format and text appear in the **Detected** box. Scanning resumes automatically after half a second.
 4. Each scan is added to the **Scan History** list with its time. The list keeps the 50 most recent scans and scrolls.
 5. To use a different camera (for example, a laptop webcam), choose it from the camera dropdown. The scanner restarts with that camera.
-6. Click **Stop Scanner** to turn the camera off.
+6. If the camera has a flashlight (most phones), a **Torch** button appears. Click it to turn the light on or off. It is hidden on devices without a torch, such as most laptops.
+7. Click **Stop Scanner** to turn the camera off.
 
 ## Files
 
@@ -45,9 +46,11 @@ This project is released under the [MIT License](LICENSE). You are free to use, 
 
 - [html5-qrcode](https://github.com/mebjas/html5-qrcode) v2.3.8, loaded from jsDelivr
 - Web Audio API for the beep sound
+- The browser's native `BarcodeDetector` is used when available, with html5-qrcode's decoder as the fallback
 
 ## Troubleshooting
 
 - **Camera does not start:** check that the browser has camera permission for this site.
 - **Nothing is detected:** move the code into the square scan area, improve the lighting, and hold the camera steady.
+- **Small 1D barcodes on thermal paper are missed:** the camera requests 1280×720 with continuous autofocus where supported. Hold the paper flat, fill the square with the barcode, and use the Torch button in dim light. Results vary by device and browser.
 - **Wrong camera on a phone:** select the back camera from the dropdown.

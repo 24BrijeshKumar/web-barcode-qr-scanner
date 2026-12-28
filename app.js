@@ -27,12 +27,15 @@ const resultBox = document.getElementById("result");
 const resultFormat = document.getElementById("result-format");
 const resultText = document.getElementById("result-text");
 const historyList = document.getElementById("history");
+const torchBtn = document.getElementById("torch-btn");
 
 let scanner = null;     // current Html5Qrcode instance
 let running = false;    // is the camera currently started?
 let paused = false;     // true while showing a detection (between beep and resume)
 let audioCtx = null;    // lazily created Web Audio context
 let cameraLoaded = false;
+let torchFeature = null; // torch control for the active camera (null if unsupported)
+let torchOn = false;     // current flashlight state
 
 function setStatus(message) {
   statusEl.textContent = message;
@@ -115,17 +118,51 @@ function onScanSuccess(decodedText, decodedResult) {
 // so that the UI and console are not flooded with errors.
 function onScanFailure() {}
 
+// Show the torch button only if the active camera supports a flashlight
+function setupTorch() {
+  try {
+    const feature = scanner.getRunningTrackCameraCapabilities().torchFeature();
+    if (!feature.isSupported()) return;
+    torchFeature = feature;
+    torchBtn.classList.remove("hidden");
+  } catch (err) {
+    // Capabilities unavailable (e.g. unsupported browser); keep the button hidden
+  }
+}
+
+// Hide the torch button and turn the state back to off
+function resetTorch() {
+  torchFeature = null;
+  torchOn = false;
+  torchBtn.textContent = "Torch: Off";
+  torchBtn.classList.remove("active");
+  torchBtn.classList.add("hidden");
+}
+
 // Start the camera with the given config (facingMode or deviceId)
 async function startCamera(cameraConfig) {
   scanner = new Html5Qrcode(READER_ID, {
     formatsToSupport: FORMATS,
+    useBarCodeDetectorIfSupported: true, // use the native engine when the browser has one
     verbose: false,
   });
+
+  // Higher resolution helps small 1D barcodes on thermal paper
+  const supported = navigator.mediaDevices?.getSupportedConstraints?.() || {};
+  const videoConstraints = {
+    width: { ideal: 1280 },
+    height: { ideal: 720 },
+  };
+  // Continuous autofocus; only added where the browser reports support for it
+  if (supported.focusMode) {
+    videoConstraints.advanced = [{ focusMode: "continuous" }];
+  }
 
   await scanner.start(
     cameraConfig,
     {
-      fps: 10,
+      fps: 15,
+      videoConstraints,
       // Scan area: a square, 70% of the smaller viewport side
       qrbox: (w, h) => {
         const size = Math.floor(Math.min(w, h) * 0.7);
@@ -137,6 +174,7 @@ async function startCamera(cameraConfig) {
   );
   running = true;
   paused = false;
+  setupTorch();
 }
 
 // Fill the camera dropdown once permission has been granted
@@ -205,6 +243,7 @@ async function stopScanner() {
     // Scanner may already be stopped; nothing to do
   } finally {
     scanner = null;
+    resetTorch();
     toggleBtn.textContent = "Start Scanner";
     toggleBtn.disabled = false;
     setStatus("Scanner stopped. Press \"Start Scanner\" to resume.");
@@ -223,5 +262,19 @@ toggleBtn.addEventListener("click", () => {
     stopScanner();
   } else {
     startScanner();
+  }
+});
+
+// Toggle the flashlight; keep the current state if the browser rejects the change
+torchBtn.addEventListener("click", async () => {
+  if (!torchFeature) return;
+  const nextState = !torchOn;
+  try {
+    await torchFeature.apply(nextState);
+    torchOn = nextState;
+    torchBtn.textContent = torchOn ? "Torch: On" : "Torch: Off";
+    torchBtn.classList.toggle("active", torchOn);
+  } catch (err) {
+    console.warn("Could not toggle torch:", err);
   }
 });
