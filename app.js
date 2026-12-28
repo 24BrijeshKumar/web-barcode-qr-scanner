@@ -36,6 +36,7 @@ let audioCtx = null;    // lazily created Web Audio context
 let cameraLoaded = false;
 let torchFeature = null; // torch control for the active camera (null if unsupported)
 let torchOn = false;     // current flashlight state
+let resumeTimer = null;  // pending timeout that resumes scanning after a detection
 
 function setStatus(message) {
   statusEl.textContent = message;
@@ -106,7 +107,8 @@ function onScanSuccess(decodedText, decodedResult) {
 
   // Pause scanning, then resume automatically after a short delay
   scanner.pause(true);
-  setTimeout(() => {
+  resumeTimer = setTimeout(() => {
+    resumeTimer = null;
     if (!running) return; // user stopped the scanner in the meantime
     scanner.resume();
     paused = false;
@@ -149,7 +151,9 @@ async function startCamera(cameraConfig) {
 
   // Higher resolution helps small 1D barcodes on thermal paper
   const supported = navigator.mediaDevices?.getSupportedConstraints?.() || {};
+  // Selected camera (deviceId or facingMode) plus higher resolution for small 1D barcodes
   const videoConstraints = {
+    ...cameraConfig,
     width: { ideal: 1280 },
     height: { ideal: 720 },
   };
@@ -213,7 +217,10 @@ async function startScanner() {
       // Laptops usually have no back camera, so fall back to the first available camera
       if (selectedId) throw err;
       await loadCameraList();
-      const first = cameraSelect.options[1]?.value;
+      // Prefer a real camera; virtual ones (e.g. OBS, ManyCam) are only a last resort
+      const options = Array.from(cameraSelect.options).slice(1);
+      const real = options.find((opt) => !opt.textContent.toLowerCase().includes("virtual"));
+      const first = (real || options[0])?.value;
       if (!first) throw err;
       cameraSelect.value = first;
       await startCamera({ deviceId: { exact: first } });
@@ -234,6 +241,9 @@ async function stopScanner() {
   toggleBtn.disabled = true;
   running = false;
   paused = false;
+  // Cancel a pending resume so it can't run against a new scanner instance
+  clearTimeout(resumeTimer);
+  resumeTimer = null;
   try {
     if (scanner) {
       await scanner.stop();

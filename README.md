@@ -54,3 +54,4 @@ This project is released under the [MIT License](LICENSE). You are free to use, 
 - **Nothing is detected:** move the code into the square scan area, improve the lighting, and hold the camera steady.
 - **Small 1D barcodes on thermal paper are missed:** the camera requests 1280×720 with continuous autofocus where supported. Hold the paper flat, fill the square with the barcode, and use the Torch button in dim light. Results vary by device and browser.
 - **Wrong camera on a phone:** select the back camera from the dropdown.
+- **Wrong camera on a laptop:** the scanner skips virtual cameras (such as OBS or ManyCam) when it picks a camera automatically. Choose your webcam from the dropdown to be sure.
