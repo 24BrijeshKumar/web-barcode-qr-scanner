@@ -25,7 +25,7 @@ A simple web-based scanner that reads QR codes and common barcodes using your de
 ## How to use
 
 1. Click **Start Scanner**.
-2. Point the camera at a QR code or barcode. On phones, the back camera is used by default.
+2. Point the camera at a QR code or barcode. On phones, the main (1x) back camera is used by default, not the ultrawide lens.
 3. When a code is detected, you will hear a beep, and the format and text appear in the **Detected** box. Scanning resumes automatically after half a second.
 4. Each scan is added to the **Scan History** list with its time. The list keeps the 50 most recent scans and scrolls.
 5. To use a different camera (for example, a laptop webcam), choose it from the camera dropdown. The scanner restarts with that camera.
@@ -52,6 +52,6 @@ This project is released under the [MIT License](LICENSE). You are free to use, 
 
 - **Camera does not start:** check that the browser has camera permission for this site.
 - **Nothing is detected:** move the code into the square scan area, improve the lighting, and hold the camera steady.
-- **Small 1D barcodes on thermal paper are missed:** the camera requests 1280×720 with continuous autofocus where supported. Hold the paper flat, fill the square with the barcode, and use the Torch button in dim light. Results vary by device and browser.
+- **Small 1D barcodes on thermal paper are missed:** the camera requests 1920×1080 with continuous autofocus where supported. Hold the paper flat, fill the square with the barcode, and use the Torch button in dim light. Results vary by device and browser.
 - **Wrong camera on a phone:** select the back camera from the dropdown.
 - **Wrong camera on a laptop:** the scanner skips virtual cameras (such as OBS or ManyCam) when it picks a camera automatically. Choose your webcam from the dropdown to be sure.
