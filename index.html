@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Barcode & QR Code Scanner Demo</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <main class="container">
+    <h1>Barcode &amp; QR Code Scanner</h1>
+
+    <!-- Camera controls -->
+    <section class="controls">
+      <button id="toggle-btn" type="button">Start Scanner</button>
+      <select id="camera-select" aria-label="Select camera" disabled>
+        <option value="">Back camera (default)</option>
+      </select>
+    </section>
+
+    <!-- html5-qrcode renders the camera feed into this element -->
+    <div id="reader"></div>
+
+    <p id="status" class="status">Press "Start Scanner" to begin.</p>
+
+    <!-- Latest detected code -->
+    <section id="result" class="card result hidden">
+      <h2>Detected</h2>
+      <p><strong>Format:</strong> <span id="result-format"></span></p>
+      <p class="result-text"><strong>Text:</strong> <span id="result-text"></span></p>
+    </section>
+
+    <!-- Scan history -->
+    <section class="card">
+      <h2>Scan History</h2>
+      <ul id="history" class="history">
+        <li class="empty">No scans yet.</li>
+      </ul>
+    </section>
+  </main>
+
+  <!-- html5-qrcode library from CDN (no build step needed) -->
+  <script src="https://cdn.jsdelivr.net/npm/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

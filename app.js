@@ -1,0 +1,227 @@
+// Barcode & QR code scanner demo built on html5-qrcode.
+// The library is loaded globally from the CDN script in index.html.
+
+const READER_ID = "reader";
+const RESUME_DELAY_MS = 500; // wait before scanning again after a detection
+const MAX_HISTORY = 50;
+
+// Formats to detect: common 2D codes and 1D barcodes
+const FORMATS = [
+  Html5QrcodeSupportedFormats.QR_CODE,
+  Html5QrcodeSupportedFormats.DATA_MATRIX,
+  Html5QrcodeSupportedFormats.PDF_417,
+  Html5QrcodeSupportedFormats.CODE_128,
+  Html5QrcodeSupportedFormats.CODE_39,
+  Html5QrcodeSupportedFormats.EAN_13,
+  Html5QrcodeSupportedFormats.EAN_8,
+  Html5QrcodeSupportedFormats.UPC_A,
+  Html5QrcodeSupportedFormats.UPC_E,
+  Html5QrcodeSupportedFormats.ITF,
+];
+
+// DOM references
+const toggleBtn = document.getElementById("toggle-btn");
+const cameraSelect = document.getElementById("camera-select");
+const statusEl = document.getElementById("status");
+const resultBox = document.getElementById("result");
+const resultFormat = document.getElementById("result-format");
+const resultText = document.getElementById("result-text");
+const historyList = document.getElementById("history");
+
+let scanner = null;     // current Html5Qrcode instance
+let running = false;    // is the camera currently started?
+let paused = false;     // true while showing a detection (between beep and resume)
+let audioCtx = null;    // lazily created Web Audio context
+let cameraLoaded = false;
+
+function setStatus(message) {
+  statusEl.textContent = message;
+}
+
+// Short beep generated with the Web Audio API (no audio file needed)
+function playBeep() {
+  try {
+    audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
+    const osc = audioCtx.createOscillator();
+    const gain = audioCtx.createGain();
+    const now = audioCtx.currentTime;
+
+    osc.type = "sine";
+    osc.frequency.value = 1000;
+    gain.gain.setValueAtTime(0.2, now);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.15); // fade out to avoid a click
+
+    osc.connect(gain).connect(audioCtx.destination);
+    osc.start(now);
+    osc.stop(now + 0.15);
+  } catch (err) {
+    // Audio is optional; ignore if the browser blocks it
+  }
+}
+
+// Show the latest detection in the result card
+function showResult(text, format) {
+  resultFormat.textContent = format;
+  resultText.textContent = text;
+  resultBox.classList.remove("hidden");
+}
+
+// Add a timestamped entry to the top of the history list
+function addToHistory(text, format) {
+  const placeholder = historyList.querySelector(".empty");
+  if (placeholder) placeholder.remove();
+
+  const item = document.createElement("li");
+
+  const meta = document.createElement("span");
+  meta.className = "meta";
+  meta.textContent = `${new Date().toLocaleTimeString()} · ${format}`;
+
+  const value = document.createElement("span");
+  value.className = "value";
+  value.textContent = text; // textContent avoids injecting HTML from scanned data
+
+  item.append(meta, value);
+  historyList.prepend(item);
+
+  while (historyList.children.length > MAX_HISTORY) {
+    historyList.lastElementChild.remove();
+  }
+}
+
+// Called by html5-qrcode for every successful decode
+function onScanSuccess(decodedText, decodedResult) {
+  if (paused) return;
+  paused = true;
+
+  const format = decodedResult?.result?.format?.formatName || "UNKNOWN";
+
+  playBeep();
+  showResult(decodedText, format);
+  addToHistory(decodedText, format);
+  setStatus("Code detected. Resuming in 0.5s...");
+
+  // Pause scanning, then resume automatically after a short delay
+  scanner.pause(true);
+  setTimeout(() => {
+    if (!running) return; // user stopped the scanner in the meantime
+    scanner.resume();
+    paused = false;
+    setStatus("Scanning...");
+  }, RESUME_DELAY_MS);
+}
+
+// Called for every frame that fails to decode. Intentionally ignored
+// so that the UI and console are not flooded with errors.
+function onScanFailure() {}
+
+// Start the camera with the given config (facingMode or deviceId)
+async function startCamera(cameraConfig) {
+  scanner = new Html5Qrcode(READER_ID, {
+    formatsToSupport: FORMATS,
+    verbose: false,
+  });
+
+  await scanner.start(
+    cameraConfig,
+    {
+      fps: 10,
+      // Scan area: a square, 70% of the smaller viewport side
+      qrbox: (w, h) => {
+        const size = Math.floor(Math.min(w, h) * 0.7);
+        return { width: size, height: size };
+      },
+    },
+    onScanSuccess,
+    onScanFailure
+  );
+  running = true;
+  paused = false;
+}
+
+// Fill the camera dropdown once permission has been granted
+async function loadCameraList() {
+  if (cameraLoaded) return;
+  try {
+    const cameras = await Html5Qrcode.getCameras();
+    cameras.forEach((cam, i) => {
+      const option = document.createElement("option");
+      option.value = cam.id;
+      option.textContent = cam.label || `Camera ${i + 1}`;
+      cameraSelect.append(option);
+    });
+    cameraSelect.disabled = cameras.length === 0;
+    cameraLoaded = true;
+  } catch (err) {
+    console.warn("Could not list cameras:", err);
+  }
+}
+
+async function startScanner() {
+  toggleBtn.disabled = true;
+  setStatus("Starting camera...");
+
+  // Resume the audio context here, since this runs from a user click
+  if (audioCtx && audioCtx.state === "suspended") audioCtx.resume();
+
+  try {
+    // Default: back camera on phones. Use the dropdown selection if one is chosen.
+    const selectedId = cameraSelect.value;
+    const config = selectedId ? { deviceId: { exact: selectedId } } : { facingMode: "environment" };
+
+    try {
+      await startCamera(config);
+    } catch (err) {
+      // Laptops usually have no back camera, so fall back to the first available camera
+      if (selectedId) throw err;
+      await loadCameraList();
+      const first = cameraSelect.options[1]?.value;
+      if (!first) throw err;
+      cameraSelect.value = first;
+      await startCamera({ deviceId: { exact: first } });
+    }
+
+    await loadCameraList();
+    toggleBtn.textContent = "Stop Scanner";
+    setStatus("Scanning...");
+  } catch (err) {
+    console.error("Failed to start camera:", err);
+    setStatus("Could not access the camera. Check permissions and try again.");
+  } finally {
+    toggleBtn.disabled = false;
+  }
+}
+
+async function stopScanner() {
+  toggleBtn.disabled = true;
+  running = false;
+  paused = false;
+  try {
+    if (scanner) {
+      await scanner.stop();
+      scanner.clear();
+    }
+  } catch (err) {
+    // Scanner may already be stopped; nothing to do
+  } finally {
+    scanner = null;
+    toggleBtn.textContent = "Start Scanner";
+    toggleBtn.disabled = false;
+    setStatus("Scanner stopped. Press \"Start Scanner\" to resume.");
+  }
+}
+
+// Switching cameras while running: restart with the new selection
+cameraSelect.addEventListener("change", async () => {
+  if (!running) return;
+  await stopScanner();
+  await startScanner();
+});
+
+toggleBtn.addEventListener("click", () => {
+  if (running) {
+    stopScanner();
+  } else {
+    startScanner();
+  }
+});
